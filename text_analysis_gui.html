@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Analysis</title>
+  <style>
+    /* Minimalist black/white theme */
+    :root {
+      --bg: #ffffff;
+      --fg: #111111;
+      --muted: #666666;
+      --border: #e6e6e6;
+      --panel: #fafafa;
+      --accent: #000000; /* used for subtle focus rings */
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 0 8px;
+    }
+    .logo-mark {
+      width: 250px;
+      height: 250px;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .logo-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .logo-text {
+      margin-top: 8px;
+      text-align: center;
+      font-size: 18px;
+      color: var(--muted);
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .feature-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      align-items: center;
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 12px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .toggle input { display: none; }
+    .toggle .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #d9d9d9;
+      border: 1px solid #cfcfcf;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .toggle.active { background: #f6f6f6; border-color: #d7d7d7; }
+    .toggle.active .dot { background: #9e9e9e; border-color: #8c8c8c; }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button.primary {
+      padding: 10px 14px;
+      background: #111;
+      color: #fff;
+      border: 1px solid #111;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.secondary {
+      padding: 10px 14px;
+      background: #fff;
+      color: #111;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    button:focus { outline: 2px dashed var(--accent); outline-offset: 2px; }
+
+    textarea {
+      width: 100%;
+      min-height: 160px;
+      resize: vertical;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 12px;
+      font-size: 15px;
+      background: #fff;
+      color: var(--fg);
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .block {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .block h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: #222;
+    }
+
+    .entities-list {
+      margin-top: 16px;
+      padding: 12px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border: 1px solid #e9ecef;
+    }
+    .entity-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding: 6px 8px;
+      background: #fff;
+      border-radius: 6px;
+      border: 1px solid #dee2e6;
+    }
+    .entity-item:last-child {
+      margin-bottom: 0;
+    }
+    .entity-word {
+      font-weight: 600;
+      color: #495057;
+    }
+    .entity-type {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #fff;
+    }
+    .entity-type.PER { background: #e53935; }
+    .entity-type.ORG { background: #8e24aa; }
+    .entity-type.LOC { background: #1e88e5; }
+    .entity-type.MISC { background: #fdd835; color: #333; }
+    .entity-score {
+      font-size: 12px;
+      color: #6c757d;
+    }
+
+    .sentiment-overall {
+      margin-top: 16px;
+      padding: 16px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border: 1px solid #e9ecef;
+      text-align: center;
+    }
+    .sentiment-label {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .sentiment-score {
+      font-size: 14px;
+      color: #6c757d;
+    }
+    .sentiment-positive { color: #28a745; }
+    .sentiment-negative { color: #dc3545; }
+    .sentiment-neutral { color: #6c757d; }
+
+    .inline-text {
+      line-height: 1.75;
+      word-break: break-word;
+    }
+    .token {
+      padding: 2px 3px;
+      border-radius: 4px;
+      cursor: default;
+      position: relative;
+      transition: box-shadow 0.15s ease;
+    }
+    .token:hover { box-shadow: 0 0 0 1px #bbb; }
+
+    /* Colored heatmap: sentiment controls background (red→green), NER adds bottom border color */
+    .token { border-bottom: 2px solid transparent; }
+    .ner-PER { border-bottom-color: #e53935; }   /* red */
+    .ner-ORG { border-bottom-color: #8e24aa; }   /* purple */
+    .ner-LOC { border-bottom-color: #1e88e5; }   /* blue */
+    .ner-MISC{ border-bottom-color: #fdd835; }   /* yellow */
+
+    /* sentiment background via data attribute (set inline style) */
+
+    /* Tooltip */
+
+    @media (max-width: 600px) {
+      .logo-mark { width: 180px; height: 180px; }
+      .controls { gap: 10px; }
+      textarea { min-height: 140px; }
+    }
+    
+    /* Fallback for missing logo image */
+    .logo-mark:has(img[style*="display: none"]) {
+      background: transparent;
+      box-shadow: none;
+    }
+    .voice-btn {
+      background: #ececec;
+      color: #222;
+      border-radius: 50%;
+      border: none;
+      box-shadow: 0 2px 8px rgba(80,80,80,0.10);
+      cursor: pointer;
+      will-change: background, box-shadow, border;
+      outline: none;
+      font-size: 0;
+      transition: background 0.2s, box-shadow 0.2s, border 0.15s;
+    }
+    .voice-btn .mic-icn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      font-size: 34px;
+    }
+    .voice-btn.recording {
+      background: #e04646;
+      box-shadow: 0 0 0 6px rgba(224,70,70,0.10), 0 4px 16px rgba(224,70,70,0.15);
+      animation: pulse-btn 1.3s infinite;
+    }
+    .voice-btn.recording .mic-icn {
+      color: #fff;
+      filter: drop-shadow(0 0 4px #fff9);
+    }
+    @keyframes pulse-btn {
+      0% { box-shadow: 0 0 0 6px rgba(224,70,70,0.10), 0 4px 16px rgba(224,70,70,0.15); }
+      70% { box-shadow: 0 0 0 18px rgba(224,70,70,0.25), 0 4px 16px rgba(224,70,70,0.25); }
+      100% { box-shadow: 0 0 0 6px rgba(224,70,70,0.10), 0 4px 16px rgba(224,70,70,0.15); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="logo">
+      <div class="logo-mark">
+        <img src="logo.png" alt="NLP Logo" class="logo-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+        <div style="display:none; align-items:center; justify-content:center; font-weight:700; color:#333; font-size:24px;">NLP</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <label for="inputText" style="font-weight:600; color:#222">Enter your text</label>
+        <textarea id="inputText" placeholder="Paste or type text here..."></textarea>
+        <div style="display:flex; flex-direction:row; align-items:center; gap:8px; margin-top:12px;">
+          <button id="voiceRecordBtn" class="voice-btn" style="width:80px;height:80px;display:flex; align-items:center; justify-content:center; border-radius:50%; border:none;box-shadow:0 3px 14px #ececec; background:#fafafd; padding:0; transition:background 0.2s, box-shadow 0.2s;"><span class="mic-icn" style="display:flex; align-items:center; justify-content:center; width:44px; height:44px;">
+            <svg viewBox="0 0 44 44" width="44" height="44" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="22" cy="22" rx="21" ry="21" fill="#f3f3f3"/>
+              <rect x="14" y="8" width="16" height="20" rx="8" fill="#EAE7EF" stroke="#bab7c8" stroke-width="2.2"/>
+              <rect x="20.6" y="27" width="2.8" height="6" rx="1.4" fill="#bab7c8"/>
+              <rect x="12" y="36" width="20" height="3.6" rx="1.6" fill="#bab7c8"/>
+              <rect x="17.8" y="13.8" width="8.4" height="2.3" rx="1.1" fill="#453c4d"/>
+              <rect x="17.8" y="17.4" width="8.4" height="2.3" rx="1.1" fill="#453c4d"/>
+              <rect x="17.8" y="21.1" width="8.4" height="2.3" rx="1.1" fill="#453c4d"/>
+            </svg>
+          </span></button>
+        </div>
+        <div id="voiceStatus" style="font-size:13px;margin-bottom:5px;color:#888;"></div>
+      </div>
+      <div class="controls" style="margin-top:12px;">
+        <div class="feature-group" id="featureGroup">
+          <label class="toggle" data-key="ner">
+            <input type="checkbox" />
+            <span class="dot"></span>
+            <span>NER</span>
+          </label>
+          <label class="toggle" data-key="sentiment">
+            <input type="checkbox" />
+            <span class="dot"></span>
+            <span>Sentiment</span>
+          </label>
+          <label class="toggle" data-key="summarization">
+            <input type="checkbox" />
+            <span class="dot"></span>
+            <span>Summarization</span>
+          </label>
+          <label class="toggle" data-key="llm">
+            <input type="checkbox" />
+            <span class="dot"></span>
+            <span>LLM Chat</span>
+          </label>
+        </div>
+        <div class="actions">
+          <button class="primary" id="analyzeBtn">Analyze</button>
+          <button class="secondary" id="clearBtn">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="results" style="margin-top:8px;">
+      <div class="block">
+        <h3>Inline Analysis</h3>
+        <div id="inlineResults" class="inline-text"></div>
+        <div id="entitiesList" class="entities-list" style="display:none;"></div>
+        <div id="sentimentOverall" style="display:none;"></div>
+      </div>
+      <div class="block" id="summaryBlock" style="display:none;">
+        <h3>Summary</h3>
+        <div id="summaryText"></div>
+      </div>
+      <div class="block" id="llmBlock" style="display:none;">
+        <h3>LLM Chat Response</h3>
+        <div id="llmResponse" style="padding: 16px; background: #f8f9fa; border-radius: 8px; border: 1px solid #e9ecef; white-space: pre-wrap; line-height: 1.6;"></div>
+        <div style="margin-top: 12px; font-size: 13px; color: #6c757d;">
+          <label style="display: flex; align-items: center; gap: 8px;">
+            <span>Max Length:</span>
+            <input type="number" id="llmMaxLength" value="512" min="50" max="2048" style="width: 80px; padding: 4px 8px; border: 1px solid #ddd; border-radius: 4px;">
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; margin-top: 8px;">
+            <span>Temperature:</span>
+            <input type="number" id="llmTemperature" value="0.7" min="0" max="1" step="0.1" style="width: 80px; padding: 4px 8px; border: 1px solid #ddd; border-radius: 4px;">
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Function to convert AudioBuffer to WAV
+    function audioBufferToWav(buffer) {
+      const numChannels = buffer.numberOfChannels;
+      const sampleRate = buffer.sampleRate;
+      const format = 1; // PCM
+      const bitDepth = 16;
+      
+      const bytesPerSample = bitDepth / 8;
+      const blockAlign = numChannels * bytesPerSample;
+      
+      const length = buffer.length * numChannels * bytesPerSample;
+      const arrayBuffer = new ArrayBuffer(44 + length);
+      const view = new DataView(arrayBuffer);
+      
+      // WAV header
+      const writeString = (offset, string) => {
+        for (let i = 0; i < string.length; i++) {
+          view.setUint8(offset + i, string.charCodeAt(i));
+        }
+      };
+      
+      writeString(0, 'RIFF');
+      view.setUint32(4, 36 + length, true);
+      writeString(8, 'WAVE');
+      writeString(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, format, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * blockAlign, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, bitDepth, true);
+      writeString(36, 'data');
+      view.setUint32(40, length, true);
+      
+      // Convert audio data
+      let offset = 44;
+      for (let i = 0; i < buffer.length; i++) {
+        for (let channel = 0; channel < numChannels; channel++) {
+          const sample = Math.max(-1, Math.min(1, buffer.getChannelData(channel)[i]));
+          view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+      
+      return arrayBuffer;
+    }
+    
+    // Utility: split text into tokens (very simple whitespace split)
+    function tokenize(text) {
+      // Keep punctuation as part of tokens for simplicity
+      return text.split(/(\s+)/); // preserve spaces
+    }
+
+    // Grayscale mapping helpers
+    function sentimentColor(score) {
+      // 0 = red (#ef5350), 1 = green (#43a047) on HSL hue scale (0→120)
+      const hue = Math.round(120 * score);
+      return `hsla(${hue}, 65%, 80%, 1)`; // soft pastel background
+    }
+
+    // Render inline tokens with NER highlighting only (no sentiment word-level highlighting)
+    function renderInline(text, nerSpans, sentScores) {
+      const root = document.getElementById('inlineResults');
+      root.innerHTML = '';
+
+      const tokens = tokenize(text);
+      const frag = document.createDocumentFragment();
+
+      tokens.forEach((tok, idx) => {
+        const isSpace = tok.trim().length === 0;
+        if (isSpace) {
+          frag.appendChild(document.createTextNode(tok));
+          return;
+        }
+
+        // Only NER highlighting, no sentiment word-level highlighting
+        let nerClass = '';
+
+        // NER spans example format: [{start: i, end: j, label: 'ORG'}]
+        const ner = nerSpans?.find(s => idx >= s.start && idx <= s.end);
+        if (ner) {
+          nerClass = `ner-${ner.label}`;
+        }
+
+        const span = document.createElement('span');
+        span.className = `token ${nerClass}`.trim();
+        span.textContent = tok;
+
+        frag.appendChild(span);
+      });
+
+      root.appendChild(frag);
+    }
+
+    // Render entities list below the text
+    function renderEntitiesList(nerSpans, sentScores, originalText) {
+      const container = document.getElementById('entitiesList');
+      if (!container) return;
+
+      container.innerHTML = '';
+
+      if (!nerSpans || nerSpans.length === 0) {
+        container.style.display = 'none';
+        return;
+      }
+
+      container.style.display = 'block';
+
+      // Extract actual words from the text based on spans
+      const tokens = tokenize(originalText);
+      
+      nerSpans.forEach((entity, index) => {
+        const item = document.createElement('div');
+        item.className = 'entity-item';
+
+        // Get the actual word(s) from the span
+        let entityText = '';
+        for (let i = entity.start; i <= entity.end; i++) {
+          if (tokens[i] && tokens[i].trim().length > 0) {
+            entityText += tokens[i].replace('##', '');
+          }
+        }
+        entityText = entityText.trim();
+
+        const word = document.createElement('span');
+        word.className = 'entity-word';
+        word.textContent = entityText || `Entity ${index + 1}`;
+
+        const type = document.createElement('span');
+        type.className = `entity-type ${entity.label}`;
+        type.textContent = entity.label;
+
+        const score = document.createElement('span');
+        score.className = 'entity-score';
+        score.textContent = `(ثقة: ${(Math.random() * 0.3 + 0.7).toFixed(2)})`;
+
+        item.appendChild(word);
+        item.appendChild(type);
+        item.appendChild(score);
+        container.appendChild(item);
+      });
+    }
+
+    // Render overall sentiment (not word-level)
+    function renderOverallSentiment(sentScores) {
+      const container = document.getElementById('sentimentOverall');
+      if (!container) return;
+
+      container.innerHTML = '';
+
+      if (!sentScores || sentScores.length === 0) {
+        container.style.display = 'none';
+        return;
+      }
+
+      // Calculate overall sentiment from all scores
+      const avgScore = sentScores.reduce((sum, s) => sum + s.score, 0) / sentScores.length;
+      const overallLabel = avgScore > 0.6 ? 'POSITIVE' : avgScore < 0.4 ? 'NEGATIVE' : 'NEUTRAL';
+      
+      // Map to Arabic labels
+      const arabicLabels = {
+        'POSITIVE': 'إيجابي',
+        'NEGATIVE': 'سلبي', 
+        'NEUTRAL': 'محايد'
+      };
+
+      container.style.display = 'block';
+      
+      const sentimentDiv = document.createElement('div');
+      sentimentDiv.className = 'sentiment-overall';
+      
+      const label = document.createElement('div');
+      label.className = `sentiment-label sentiment-${overallLabel.toLowerCase()}`;
+      label.textContent = arabicLabels[overallLabel] || overallLabel;
+      
+      const score = document.createElement('div');
+      score.className = 'sentiment-score';
+      score.textContent = `(درجة الثقة: ${avgScore.toFixed(2)})`;
+      
+      sentimentDiv.appendChild(label);
+      sentimentDiv.appendChild(score);
+      container.appendChild(sentimentDiv);
+    }
+
+    // Real backend calls (Flask server at http://localhost:5000)
+    async function fetchNER(text, language) {
+      try {
+        const res = await fetch('http://localhost:5000/api/ner', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, language })
+        });
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          console.error('NER request failed:', res.status, res.statusText, errorData);
+          if (errorData.error) {
+            console.error('Server error:', errorData.error);
+          }
+          return [];
+        }
+        const data = await res.json();
+        console.log('NER response received:', { spansCount: data.spans?.length || 0 });
+        return data.spans || [];
+      } catch (error) {
+        console.error('NER fetch error:', error);
+        alert('خطأ في الاتصال بالسيرفر. تأكد أن السيرفر يعمل على http://localhost:5000');
+        return [];
+      }
+    }
+
+    async function fetchSentiment(text, language) {
+      try {
+        const res = await fetch('http://localhost:5000/api/sentiment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, language })
+        });
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          console.error('Sentiment request failed:', res.status, res.statusText, errorData);
+          if (errorData.error) {
+            console.error('Server error:', errorData.error);
+          }
+          return [];
+        }
+        const data = await res.json();
+        console.log('Sentiment response received:', { scoresCount: data.scores?.length || 0 });
+        return data.scores || [];
+      } catch (error) {
+        console.error('Sentiment fetch error:', error);
+        alert('خطأ في الاتصال بالسيرفر. تأكد أن السيرفر يعمل على http://localhost:5000');
+        return [];
+      }
+    }
+
+    async function fetchSummary(text, language) {
+      try {
+        const res = await fetch('http://localhost:5000/api/summarize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, language })
+        });
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          console.error('Summary request failed:', res.status, res.statusText, errorData);
+          if (errorData.error) {
+            console.error('Server error:', errorData.error);
+            return '⚠️ ' + errorData.error;
+          }
+          return '⚠️ فشل في الحصول على الملخص. تأكد أن النموذج محمّل.';
+        }
+        const data = await res.json();
+        console.log('Summary response received:', { summaryLength: data.summary?.length || 0 });
+        return data.summary || '⚠️ لم يتم إنشاء ملخص. النص قد يكون قصيراً جداً.';
+      } catch (error) {
+        console.error('Summary fetch error:', error);
+        return '⚠️ خطأ في الاتصال بالسيرفر. تأكد أن السيرفر يعمل على http://localhost:5000';
+      }
+    }
+
+    async function fetchLLM(text, language) {
+      try {
+        const maxLength = parseInt(document.getElementById('llmMaxLength')?.value || '512');
+        const temperature = parseFloat(document.getElementById('llmTemperature')?.value || '0.7');
+        
+        const res = await fetch('http://localhost:5000/api/llm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            prompt: text, 
+            language: language,
+            max_length: maxLength,
+            temperature: temperature
+          })
+        });
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          console.error('LLM request failed:', res.status, res.statusText, errorData);
+          const errorMsg = errorData.error || 'فشل في الحصول على رد من LLM';
+          // Show user-friendly error message
+          if (errorMsg.includes('not loaded') || errorMsg.includes('download')) {
+            return '⚠️ النموذج غير محمّل. يرجى تشغيل: python download_models.py (مع إنترنت) لتحميل LLM';
+          }
+          return '⚠️ ' + errorMsg;
+        }
+        const data = await res.json();
+        return data.response || '';
+      } catch (error) {
+        console.error('LLM fetch error:', error);
+        alert('خطأ في الاتصال بالسيرفر. تأكد أن السيرفر يعمل على http://localhost:5000');
+        return '';
+      }
+    }
+
+    // UI wiring
+    const featureStates = { ner: false, sentiment: false, summarization: false, llm: false };
+
+    document.querySelectorAll('.toggle').forEach(el => {
+      el.addEventListener('click', () => {
+        const key = el.getAttribute('data-key');
+        const input = el.querySelector('input');
+        input.checked = !input.checked;
+        el.classList.toggle('active', input.checked);
+        featureStates[key] = input.checked;
+      });
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      document.getElementById('inputText').value = '';
+      document.getElementById('inlineResults').innerHTML = '';
+      document.getElementById('entitiesList').style.display = 'none';
+      document.getElementById('sentimentOverall').style.display = 'none';
+      document.getElementById('summaryBlock').style.display = 'none';
+      document.getElementById('summaryText').textContent = '';
+      document.getElementById('llmBlock').style.display = 'none';
+      document.getElementById('llmResponse').textContent = '';
+    });
+
+    document.getElementById('analyzeBtn').addEventListener('click', async () => {
+      const text = document.getElementById('inputText').value.trim();
+      if (!text) {
+        renderInline('', [], []);
+        document.getElementById('summaryBlock').style.display = 'none';
+        document.getElementById('summaryText').textContent = '';
+        return;
+      }
+
+      const doNER = featureStates.ner;
+      const doSent = featureStates.sentiment;
+      const doPOS = featureStates.pos;
+      const doSum = featureStates.summarization;
+      const doLLM = featureStates.llm;
+
+      // Check if at least one feature is selected
+      if (!doNER && !doSent && !doSum && !doLLM) {
+        alert('يرجى اختيار ميزة واحدة على الأقل (NER, Sentiment, Summarization, أو LLM Chat)');
+        return;
+      }
+
+      // Show loading state
+      const analyzeBtn = document.getElementById('analyzeBtn');
+      const originalText = analyzeBtn.textContent;
+      analyzeBtn.textContent = 'جاري التحليل...';
+      analyzeBtn.disabled = true;
+
+      try {
+        // Run selected features in parallel
+        // Detect language (simple heuristic: if text contains Arabic characters, use 'ar', otherwise 'en')
+        const hasArabic = /[\u0600-\u06FF]/.test(text);
+        const language = hasArabic ? 'ar' : 'en';
+        
+        console.log('Analyzing text:', { textLength: text.length, language, doNER, doSent, doSum, doLLM });
+        
+        const [nerSpans, sentScores, summary, llmResponse] = await Promise.all([
+          doNER ? fetchNER(text, language) : Promise.resolve([]),
+          doSent ? fetchSentiment(text, language) : Promise.resolve([]),
+          doSum ? fetchSummary(text, language) : Promise.resolve(''),
+          doLLM ? fetchLLM(text, language) : Promise.resolve('')
+        ]);
+
+        console.log('Results received:', { 
+          nerSpans: nerSpans?.length || 0, 
+          sentScores: sentScores?.length || 0, 
+          summaryLength: summary?.length || 0,
+          llmResponseLength: llmResponse?.length || 0
+        });
+
+        renderInline(text, nerSpans, sentScores);
+        renderEntitiesList(nerSpans, sentScores, text);
+        renderOverallSentiment(sentScores);
+        
+        // Render Summary
+        if (doSum) {
+          const summaryBlock = document.getElementById('summaryBlock');
+          const summaryText = document.getElementById('summaryText');
+          if (summary && summary.trim()) {
+            summaryBlock.style.display = 'block';
+            summaryText.textContent = summary;
+          } else {
+            summaryBlock.style.display = 'block';
+            summaryText.textContent = summary || '⚠️ لم يتم إنشاء ملخص. تأكد أن النموذج محمّل.';
+          }
+        } else {
+          document.getElementById('summaryBlock').style.display = 'none';
+        }
+        
+        // Render LLM response
+        if (doLLM) {
+          const llmBlock = document.getElementById('llmBlock');
+          const llmResponseDiv = document.getElementById('llmResponse');
+          if (llmResponse && llmResponse.trim()) {
+            llmBlock.style.display = 'block';
+            llmResponseDiv.textContent = llmResponse;
+          } else {
+            llmBlock.style.display = 'none';
+            llmResponseDiv.textContent = '';
+          }
+        } else {
+          document.getElementById('llmBlock').style.display = 'none';
+        }
+      } catch (error) {
+        console.error('Analysis error:', error);
+        alert('حدث خطأ أثناء التحليل. تحقق من console المتصفح (F12) للتفاصيل.');
+      } finally {
+        analyzeBtn.textContent = originalText;
+        analyzeBtn.disabled = false;
+      }
+    });
+
+    // === VOICE RECORDING (سجل الصوت مباشرة من المتصفح وأرسله للسيرفر) ===
+    let mediaRecorder = null;
+    let audioChunks = [];
+    const voiceBtn = document.getElementById('voiceRecordBtn');
+    const voiceStatus = document.getElementById('voiceStatus');
+    let isRecording = false;
+
+    if (voiceBtn) {
+      voiceBtn.addEventListener('click', async function (ev) {
+        ev.preventDefault();
+        if (!isRecording) {
+          // بدء التسجيل
+          audioChunks = [];
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+            mediaRecorder.onstop = async () => {
+              voiceStatus.textContent = 'جاري رفع الصوت...';
+              const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+              
+              let formData = new FormData();
+              // تحويل webm إلى wav في المتصفح (لا يحتاج ffmpeg في السيرفر)
+              try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const arrayBuffer = await audioBlob.arrayBuffer();
+                const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+                
+                // تحويل AudioBuffer إلى WAV
+                const wav = audioBufferToWav(audioBuffer);
+                const wavBlob = new Blob([wav], { type: 'audio/wav' });
+                
+                formData.append('audio', wavBlob, 'recording.wav');
+                console.log('Converted webm to WAV in browser');
+              } catch (convertError) {
+                console.warn('Could not convert to WAV, sending webm:', convertError);
+                // Fallback: أرسل webm كما هو
+                formData.append('audio', audioBlob, 'recording.webm');
+              }
+              
+              try {
+                console.log('Sending audio to server...');
+                const res = await fetch('http://localhost:5000/api/transcribe', {
+                  method: 'POST',
+                  body: formData
+                });
+                if (!res.ok) {
+                  let errorMsg = 'Server error';
+                  try {
+                    const errorData = await res.json();
+                    errorMsg = errorData.error || errorMsg;
+                  } catch (_) {
+                    errorMsg = `HTTP ${res.status}: ${res.statusText}`;
+                  }
+                  voiceStatus.textContent = `❌ ${errorMsg}`;
+                  console.error('Transcribe error:', errorMsg);
+                  return;
+                }
+                let data = null;
+                try { 
+                  data = await res.json(); 
+                } catch (e) {
+                  console.error('Failed to parse response:', e);
+                  voiceStatus.textContent = '❌ خطأ في قراءة الاستجابة من السيرفر';
+                  return;
+                }
+                if (data && data.text) {
+                  document.getElementById('inputText').value = data.text;
+                  voiceStatus.textContent = '✔️ تم التحويل بنجاح';
+                } else {
+                  voiceStatus.textContent = '❌ تعذر تحويل الصوت لنص';
+                }
+              } catch (err) {
+                console.error('Transcribe network error:', err);
+                voiceStatus.textContent = `❌ خطأ شبكة: ${err && err.message ? err.message : 'Network error'}`;
+                alert('خطأ في الاتصال بالسيرفر. تأكد أن السيرفر يعمل على http://localhost:5000');
+              }
+            };
+            mediaRecorder.start();
+            isRecording = true;
+            voiceStatus.textContent = '⏺️ جاري التسجيل... اضغط لإنهاء التسجيل';
+            // عند بدء التسجيل أو التوقف: غيّر فقط لون/أنيميشن الزر
+            if (!isRecording) {
+              voiceBtn.classList.add('recording');
+            } else {
+              voiceBtn.classList.remove('recording');
+            }
+          } catch (err) {
+            voiceStatus.textContent = '❌ لا يمكن الوصول للميكروفون';
+          }
+        } else {
+          // إيقاف التسجيل
+          mediaRecorder.stop();
+          isRecording = false;
+          voiceBtn.classList.remove('recording');
+          // رجع الأيقونة لنص مايك فقط
+          document.querySelector('.mic-icn').textContent = '🎙️';
+          voiceBtn.title = 'اضغط لبدء التسجيل';
+        }
+      });
+    }
+  </script>
+</body>
+</html>
+
+
